@@ -1,0 +1,321 @@
+{
+	"info": {
+		"_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+		"name": "Football Management API (XYZ)",
+		"description": "## Petunjuk singkat (Bahasa Indonesia)\n\n1. **Jalankan server** sesuai README / `docs/API.md` (mis. `PORT=8080`).\n2. Buka koleksi ini di Postman → tab **Variables** → pastikan `base_url` benar (default `http://localhost:8080`).\n3. Jalankan request **Login** di folder **Auth**. Jika sukses (200), skrip Tests akan mengisi variabel koleksi **`token`** otomatis.\n4. Request di folder **Admin** memakai header `Authorization: Bearer {{token}}`.\n5. Salin UUID dari respons **List Teams / Players / Matches** ke variabel `team_id`, `player_id`, `match_id`, dll. untuk uji endpoint detail atau tulis data.\n\n**Catatan:** Endpoint baca (GET) umumnya tanpa token; create/update/delete dan hasil pertandingan membutuhkan JWT admin.\n\nDokumentasi lengkap: `docs/API.md`",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{ "key": "base_url", "value": "http://localhost:8080" },
+		{ "key": "token", "value": "" },
+		{ "key": "team_id", "value": "" },
+		{ "key": "team_id_for_players", "value": "" },
+		{ "key": "player_id", "value": "" },
+		{ "key": "match_id", "value": "" },
+		{ "key": "home_team_id", "value": "" },
+		{ "key": "away_team_id", "value": "" },
+		{ "key": "admin_email", "value": "admin@xyz.id" },
+		{ "key": "admin_password", "value": "GantiPasswordKuat" }
+	],
+	"item": [
+		{
+			"name": "Health",
+			"item": [
+				{
+					"name": "Health check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/health",
+						"description": "Cek server hidup. Respon: `status`, `time` (RFC3339 UTC)."
+					}
+				}
+			]
+		},
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login (admin)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const j = pm.response.json();",
+									"    if (j.access_token) {",
+									"        pm.collectionVariables.set(\"token\", j.access_token);",
+									"        console.log(\"Token disimpan ke variabel koleksi: token\");",
+									"    }",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+						},
+						"url": "{{base_url}}/api/v1/auth/login",
+						"description": "Login admin. Body: `email`, `password`. Respon: `access_token`, `token_type`, `expires_in`.\n\nSesuaikan `admin_email` dan `admin_password` di variabel koleksi dengan nilai env server (`ADMIN_EMAIL` / `ADMIN_PASSWORD`)."
+					}
+				}
+			]
+		},
+		{
+			"name": "Teams (publik)",
+			"item": [
+				{
+					"name": "List teams",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/teams",
+						"description": "Daftar tim tanpa autentikasi."
+					}
+				},
+				{
+					"name": "Get team by id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/teams/{{team_id}}",
+						"description": "Isi `team_id` dengan UUID dari list teams."
+					}
+				}
+			]
+		},
+		{
+			"name": "Teams (admin)",
+			"item": [
+				{
+					"name": "Create team",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"PS XYZ Jakarta\",\n  \"logo_url\": \"https://cdn.example.com/logo.png\",\n  \"founded_year\": 2010,\n  \"address\": \"Jl. Sport No. 1\",\n  \"city\": \"Jakarta\"\n}"
+						},
+						"url": "{{base_url}}/api/v1/teams",
+						"description": "Membuat tim. Wajib JWT admin."
+					}
+				},
+				{
+					"name": "Update team",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "PUT",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"PS XYZ Jakarta\",\n  \"logo_url\": \"https://cdn.example.com/logo.png\",\n  \"founded_year\": 2010,\n  \"address\": \"Jl. Sport No. 1\",\n  \"city\": \"Jakarta\"\n}"
+						},
+						"url": "{{base_url}}/api/v1/teams/{{team_id}}",
+						"description": "Perbarui tim. Isi `team_id`."
+					}
+				},
+				{
+					"name": "Delete team (soft)",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "DELETE",
+						"header": [],
+						"url": "{{base_url}}/api/v1/teams/{{team_id}}",
+						"description": "Soft delete tim."
+					}
+				}
+			]
+		},
+		{
+			"name": "Players (publik)",
+			"item": [
+				{
+					"name": "List players by team",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/teams/{{team_id_for_players}}/players",
+						"description": "Daftar pemain satu tim. Path: `teamId`."
+					}
+				},
+				{
+					"name": "Get player by id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/players/{{player_id}}",
+						"description": "Detail pemain (termasuk preload tim)."
+					}
+				}
+			]
+		},
+		{
+			"name": "Players (admin)",
+			"item": [
+				{
+					"name": "Create player",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Budi Strikter\",\n  \"height_cm\": 175,\n  \"weight_kg\": 70,\n  \"position\": \"penyerang\",\n  \"jersey_number\": 10\n}"
+						},
+						"url": "{{base_url}}/api/v1/teams/{{team_id_for_players}}/players",
+						"description": "`position`: penyerang | gelandang | bertahan | penjaga_gawang. Nomor punggung unik per tim."
+					}
+				},
+				{
+					"name": "Update player",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "PUT",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Budi Strikter\",\n  \"height_cm\": 175,\n  \"weight_kg\": 70,\n  \"position\": \"penyerang\",\n  \"jersey_number\": 10\n}"
+						},
+						"url": "{{base_url}}/api/v1/players/{{player_id}}",
+						"description": "`team_id` tidak diubah lewat endpoint ini."
+					}
+				},
+				{
+					"name": "Delete player (soft)",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "DELETE",
+						"header": [],
+						"url": "{{base_url}}/api/v1/players/{{player_id}}",
+						"description": "Soft delete pemain."
+					}
+				}
+			]
+		},
+		{
+			"name": "Matches (publik)",
+			"item": [
+				{
+					"name": "List matches",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/matches",
+						"description": "Semua jadwal + tim home/away dan result jika ada."
+					}
+				},
+				{
+					"name": "Get match by id",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}",
+						"description": "Detail satu pertandingan."
+					}
+				},
+				{
+					"name": "Match report",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}/report",
+						"description": "Laporan hanya jika sudah ada hasil. Lihat `docs/API.md` untuk bentuk respon."
+					}
+				}
+			]
+		},
+		{
+			"name": "Matches (admin)",
+			"item": [
+				{
+					"name": "Create match",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"home_team_id\": \"{{home_team_id}}\",\n  \"away_team_id\": \"{{away_team_id}}\",\n  \"match_date\": \"2025-04-01\",\n  \"match_time\": \"15:30\"\n}"
+						},
+						"url": "{{base_url}}/api/v1/matches",
+						"description": "`match_time` format 24 jam HH:MM. Home dan away harus berbeda. Isi UUID dari variabel atau timbun manual."
+					}
+				},
+				{
+					"name": "Update match",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "PUT",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"home_team_id\": \"{{home_team_id}}\",\n  \"away_team_id\": \"{{away_team_id}}\",\n  \"match_date\": \"2025-04-01\",\n  \"match_time\": \"15:30\"\n}"
+						},
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}",
+						"description": "Perbarui jadwal pertandingan."
+					}
+				},
+				{
+					"name": "Delete match (soft)",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "DELETE",
+						"header": [],
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}",
+						"description": "Soft delete pertandingan."
+					}
+				}
+			]
+		},
+		{
+			"name": "Match result (admin)",
+			"item": [
+				{
+					"name": "POST result (create only)",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"home_score\": 2,\n  \"away_score\": 1,\n  \"goals\": [\n    { \"player_id\": \"{{player_id}}\", \"occurred_minute\": 12 },\n    { \"player_id\": \"{{player_id}}\", \"occurred_minute\": 56 }\n  ]\n}"
+						},
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}/result",
+						"description": "Buat hasil baru. Jika sudah ada → **409**. Jumlah gol harus konsisten dengan skor; `goals` boleh `[]` untuk 0-0. Ganti `player_id` per baris dengan UUID pemain yang benar."
+					}
+				},
+				{
+					"name": "PUT result (upsert)",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "PUT",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"home_score\": 2,\n  \"away_score\": 1,\n  \"goals\": [\n    { \"player_id\": \"{{player_id}}\", \"occurred_minute\": 12 },\n    { \"player_id\": \"{{player_id}}\", \"occurred_minute\": 56 }\n  ]\n}"
+						},
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}/result",
+						"description": "Buat atau ganti hasil (gol lama di-soft delete)."
+					}
+				},
+				{
+					"name": "DELETE result",
+					"request": {
+						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+						"method": "DELETE",
+						"header": [],
+						"url": "{{base_url}}/api/v1/matches/{{match_id}}/result",
+						"description": "Hapus hasil dan gol terkait (soft delete)."
+					}
+				}
+			]
+		}
+	]
+}
